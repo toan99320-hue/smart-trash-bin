@@ -1,0 +1,19 @@
+# Render Blueprint: Render đọc file này để tự tạo dịch vụ miễn phí
+services:
+  - type: web
+    name: smart-trash-bin
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: ADMIN_PASSWORD      # Render sẽ hỏi bạn nhập mật khẩu quản trị khi tạo dịch vụ
+        sync: false
+      - key: OFFLINE_TIMEOUT_MS  # quá thời gian này (ms) không gửi dữ liệu -> "Mất kết nối"
+        value: "180000"
+      # - key: DEVICE_KEY        # (tùy chọn) khóa bảo vệ API cho ESP32, nhớ điền cùng giá trị trong file .ino
+      #   sync: false

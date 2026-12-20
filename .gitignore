@@ -1,0 +1,7 @@
+node_modules/
+history.json
+history.json.tmp
+facilities.json
+facilities.json.tmp
+.env
+.DS_Store

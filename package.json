@@ -1,0 +1,11 @@
+{
+  "name": "smart-trash-bin",
+  "version": "4.0.0",
+  "description": "Hệ thống theo dõi thùng rác thông minh (ESP32 + web dashboard)",
+  "main": "server.js",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {},
+  "license": "MIT"
+}
