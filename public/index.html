@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10302b">
+<title>Smart Trash Bin</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efec;--ink:#10302b;--mute:#5c726d;--card:#fff;--line:#d3ded9;--green:#2c9a5a;--amber:#d99a00;--red:#d6372c;--grey:#8a9893;--fac:#5b3fd6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,sans-serif}
+body:not(.admin) .adm{display:none!important}
+body.admin .cit{display:none!important}
+header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:1.15rem;margin:0;font-weight:800}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.85rem}
+.seg{display:flex;border-radius:6px;overflow:hidden}.seg button{border-radius:0}
+button,.mini{font:inherit;font-weight:600;border:0;border-radius:6px;padding:8px 12px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.panel button,.mini,dialog button{background:var(--ink);color:#fff;padding:5px 10px;font-size:.82rem}
+.panel button.alt,.mini.alt,dialog button.alt{background:#dfe9e5;color:var(--ink)}
+.panel button.chip{background:#dfe9e5;color:var(--ink)}.panel button.chip.cur{background:var(--ink);color:#fff}
+button.on,.seg button.cur{background:var(--amber)!important;color:var(--ink)!important}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #7fd1ae;outline-offset:2px}
+select,input[type=search],input[type=password],textarea,dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);width:100%}
+.mtools select{width:auto;max-width:230px}
+#conn{padding:3px 10px;border-radius:99px;background:#ffffff22}
+#banner{display:none;background:var(--red);color:#fff;padding:10px 20px;font-weight:600}
+nav{display:flex;gap:4px;max-width:1200px;margin:14px auto 0;padding:0 18px;flex-wrap:wrap}
+nav button{background:#cfdcd7;color:var(--ink);border-radius:6px 6px 0 0;padding:9px 16px}
+nav button.cur{background:var(--ink);color:#fff}
+main{max-width:1200px;margin:0 auto;padding:0 18px 18px}
+.hide{display:none}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}
+.stat{background:var(--card);border-left:6px solid var(--ink);border-radius:4px;padding:12px 14px}
+.stat b{display:block;font-size:1.9rem;line-height:1.1}.stat span{color:var(--mute);font-size:.85rem}
+.stat.g{border-color:var(--green)}.stat.y{border-color:var(--amber)}.stat.r{border-color:var(--red)}.stat.o{border-color:var(--grey)}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
+.panel{background:var(--card);border-radius:4px;padding:14px;margin-top:16px}
+.grid .panel{margin-top:0}
+h2{font-size:1rem;margin:0 0 10px}
+details.panel{margin:0 0 16px}summary{cursor:pointer}
+.simgrp{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.bin{padding:10px 0;border-top:1px solid var(--line)}.bin:first-of-type{border-top:0}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.row small,.bin small{color:var(--mute)}.low{color:var(--red)!important;font-weight:700}
+.acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.bar{height:12px;background:#e3eae7;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .6s,background .3s}
+.green{background:var(--green)}.amber{background:var(--amber)}.red{background:var(--red)}.grey{background:var(--grey)}
+.tag{font-weight:700;font-size:.8rem}.tag.green{background:none;color:var(--green)}.tag.amber{background:none;color:#a97500}.tag.red{background:none;color:var(--red)}.tag.grey{background:none;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.mtools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.mtools label{font-size:.8rem;color:var(--mute);display:flex;gap:4px;align-items:center}
+#routeInfo{display:none;background:#e6f3ee;border-left:5px solid var(--green);padding:8px 12px;margin-bottom:8px;font-size:.88rem}
+#map{height:480px;border-radius:4px}
+.leaflet-routing-container{display:none}
+.pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0006}
+.fac{width:28px;height:28px;background:var(--fac);border:3px solid #fff;box-shadow:0 1px 5px #0006;transform:rotate(45deg);border-radius:4px;display:flex;align-items:center;justify-content:center}
+.fac.kxl{background:#8a2a8f}.fac span{transform:rotate(-45deg);color:#fff;font-weight:800;font-size:.8rem}
+.num{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-weight:800;text-align:center;line-height:26px;border:2px solid #fff;box-shadow:0 1px 5px #0006}
+.num.end{background:var(--fac);font-size:.68rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+.empty{color:var(--mute);padding:10px 0}
+.sc{display:flex;align-items:center;gap:6px;min-width:110px}.sc .bar{flex:1;margin:0}
+.reco{margin:0;padding-left:18px}.reco li{margin:6px 0}
+#chartBox{height:300px}
+dialog{border:0;border-radius:8px;padding:18px;width:400px;max-width:92vw}
+dialog::backdrop{background:#0008}dialog label{display:block;margin:10px 0;font-weight:600}
+#toasts{position:fixed;right:14px;bottom:14px;display:grid;gap:8px;z-index:9999}
+.toast{background:var(--red);color:#fff;padding:10px 14px;border-radius:6px;box-shadow:0 4px 14px #0005;max-width:300px;font-weight:600}
+.toast.info{background:var(--ink)}
+.leaflet-popup-content .mini{color:#fff;margin:6px 4px 0 0}.leaflet-popup-content .mini.alt{color:var(--ink)}
+@media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}#map{height:360px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<header>
+  <h1>Smart Trash Bin · Theo dõi thùng rác</h1>
+  <div class="tools">
+    <span id="conn">Đang kết nối…</span>
+    <label class="adm"><input type="checkbox" id="snd"> Âm báo</label>
+    <button id="localBtn">Demo cục bộ</button>
+    <button id="demoBtn" class="adm">Giả lập trực tiếp</button>
+    <button id="simBtn" class="adm">Giả lập dữ liệu 7 ngày</button>
+    <div class="seg" role="group" aria-label="Chế độ"><button id="modeC" class="cur">Người dân</button><button id="modeA">Quản trị / Thu gom</button></div>
+  </div>
+</header>
+<div id="banner" class="adm" role="alert"></div>
+<nav class="adm"><button id="tDash" class="cur">Bảng điều khiển</button><button id="tAI">AI Phân tích &amp; Đề xuất</button><button id="tRep">Báo cáo sự cố</button><button id="tFac">Cơ sở xử lý rác</button></nav>
+<main>
+<div id="pDash">
+  <section class="stats">
+    <div class="stat"><b id="sAll">0</b><span>Tổng số thùng rác</span></div>
+    <div class="stat r"><b id="sFull">0</b><span>Đầy</span></div>
+    <div class="stat y"><b id="sNear">0</b><span>Sắp đầy</span></div>
+    <div class="stat g"><b id="sOk">0</b><span>Bình thường</span></div>
+    <div class="stat o"><b id="sOff">0</b><span>Mất kết nối</span></div>
+  </section>
+  <details class="panel cit" id="simPanel"><summary><b>Giả lập test Người dân</b> <small style="color:var(--mute)">(bấm để mở / thu gọn)</small></summary>
+    <div class="simgrp"><b>1. Vị trí của tôi</b>
+      <div class="mtools"><button class="alt" id="simClick">Bấm bản đồ để đặt vị trí</button><button class="alt" id="simGps">Dùng GPS thật</button></div>
+      <div class="chips" id="locChips"></div>
+      <small>Mẹo: có thể kéo thả chấm xanh trên bản đồ. Chọn vị trí xong sẽ tự tìm “thùng còn trống gần nhất”.</small></div>
+    <div class="simgrp"><b>2. Giả lập vứt rác</b>
+      <div class="mtools"><select id="simBin" aria-label="Chọn thùng rác"></select><button id="simPlus">+15%</button><button id="simFull">Làm đầy (90%)</button><button class="alt" id="simReset">Xóa giả lập</button></div>
+      <small>Chỉ thay đổi hiển thị trên trình duyệt này, không ghi đè dữ liệu thật của ESP.</small></div>
+    <div class="simgrp"><b>3. Giả lập báo cáo sự cố</b>
+      <div class="mtools"><select id="simRepType" aria-label="Loại sự cố"><option>Thùng hỏng</option><option>Rác tràn bên ngoài</option><option>Mùi hôi</option></select><button id="simRep">Gửi báo cáo mẫu gần thùng đã chọn</button></div>
+      <small>Gửi xong, chuyển sang “Quản trị / Thu gom” → tab “Báo cáo sự cố” để xem. Mỗi lần gửi cách nhau 30 giây.</small></div>
+  </details>
+  <div class="grid">
+    <section class="panel"><h2>Danh sách thùng rác</h2>
+      <input type="search" id="search" placeholder="Tìm theo tên hoặc mã thùng…" aria-label="Tìm kiếm">
+      <div class="chips" id="chips">
+        <button class="chip cur" data-f="all">Tất cả</button><button class="chip" data-f="full">Đầy</button><button class="chip" data-f="near">Sắp đầy</button><button class="chip" data-f="ok">Bình thường</button><button class="chip" data-f="off">Mất kết nối</button>
+      </div>
+      <div id="list"><div class="empty">Chưa có dữ liệu. Chờ ESP gửi lên.</div></div></section>
+    <section class="panel"><h2>Bản đồ &amp; lộ trình</h2>
+      <div class="mtools">
+        <button id="nearBtn">Thùng còn trống gần nhất</button>
+        <button id="repBtn" class="alt">Báo cáo sự cố</button>
+        <button id="pickBtn" class="alt">Chọn điểm xuất phát</button>
+        <button id="facBtn" class="alt on">Cơ sở xử lý rác</button>
+        <button id="clearBtn" class="alt">Xóa đường</button>
+      </div>
+      <div class="mtools adm">
+        <button id="collectBtn">Lộ trình thu gom tối ưu</button>
+        <select id="mode" aria-label="Cách sắp xếp"><option value="near">Gần nhất trước</option><option value="full">Đầy nhất trước</option></select>
+        <button id="heatBtn" class="alt">Bản đồ nhiệt</button>
+      </div>
+      <div class="mtools adm">
+        <label>Xuất phát <select id="startSel"></select></label>
+        <label>Kết thúc <select id="endSel"></select></label>
+      </div>
+      <div id="routeInfo"></div>
+      <div id="map"></div>
+    </section>
+  </div>
+  <section class="panel adm"><h2>Lịch sử cảnh báo</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>Thời gian</th><th>Thùng rác</th><th>Sự kiện</th></tr></thead><tbody id="hist"><tr><td colspan="3" class="empty">Chưa có cảnh báo.</td></tr></tbody></table></div>
+  </section>
+</div>
+<div id="pAI" class="hide adm">
+  <section class="panel"><h2>Đề xuất</h2><div id="reco" class="empty">Đang tải…</div><small id="anaNote" style="color:var(--mute)"></small></section>
+  <section class="panel"><h2>Điểm quá tải từng thùng rác (7 ngày gần nhất)</h2><div style="overflow-x:auto"><table><thead><tr><th>Thùng rác</th><th>Điểm quá tải</th><th>Đầy/ngày</th><th>Tốc độ</th><th>Để đầy TB</th><th>Đã thu gom</th><th>Dự kiến</th></tr></thead><tbody id="anaBody"></tbody></table></div></section>
+  <section class="panel"><h2>Lượng rác tích lũy</h2><div id="chartBox"><canvas id="chart"></canvas></div></section>
+</div>
+<div id="pRep" class="hide adm">
+  <section class="panel"><h2>Báo cáo sự cố từ người dân</h2><div style="overflow-x:auto"><table><thead><tr><th>Thời gian</th><th>Loại</th><th>Ghi chú</th><th>Vị trí</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div></section>
+</div>
+<div id="pFac" class="hide adm">
+  <section class="panel"><h2>Nhà máy / trạm trung chuyển rác</h2>
+    <div class="mtools"><button id="facAdd">Thêm cơ sở</button><small>Bấm “Sửa” → “Ghim trên bản đồ” để chỉnh toạ độ chính xác, hoặc kéo thả biểu tượng tím trên bản đồ.</small></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Tên</th><th>Loại</th><th>Địa chỉ</th><th>Toạ độ</th><th></th></tr></thead><tbody id="facBody"></tbody></table></div></section>
+</div>
+</main>
+
+<dialog id="loginDlg"><h2>Đăng nhập quản trị / thu gom</h2>
+  <label>Mật khẩu<input type="password" id="pw" autocomplete="current-password"></label>
+  <div id="loginErr" class="low"></div>
+  <div class="mtools"><button id="loginGo">Đăng nhập</button><button class="alt" id="loginCancel">Hủy</button></div>
+</dialog>
+<dialog id="repDlg"><h2>Báo cáo sự cố</h2>
+  <label>Loại sự cố<select id="repType"><option>Thùng hỏng</option><option>Rác tràn bên ngoài</option><option>Mùi hôi</option></select></label>
+  <label>Ghi chú ngắn<textarea id="repNote" maxlength="200" rows="3"></textarea></label>
+  <div class="mtools"><button class="alt" id="repGps">Dùng vị trí của tôi</button><button class="alt" id="repPin">Ghim trên bản đồ</button></div>
+  <div id="repPos" class="empty">Chưa chọn vị trí.</div>
+  <div class="mtools"><button id="repSend">Gửi báo cáo</button><button class="alt" id="repCancel">Hủy</button></div>
+</dialog>
+<dialog id="facDlg"><h2 id="facTitle">Cơ sở</h2>
+  <label>Tên<input id="fName" maxlength="120"></label>
+  <label>Loại<select id="fType"><option>Trạm trung chuyển</option><option>Khu xử lý / Bãi rác</option></select></label>
+  <label>Địa chỉ<input id="fAddr" maxlength="200"></label>
+  <div class="mtools"><label style="flex:1">Vĩ độ (lat)<input id="fLat" type="number" step="any"></label><label style="flex:1">Kinh độ (lng)<input id="fLng" type="number" step="any"></label></div>
+  <button class="alt" id="fPin">Ghim trên bản đồ</button>
+  <label>Ghi chú<input id="fNote" maxlength="200"></label>
+  <div class="mtools"><button id="fSave">Lưu</button><button class="alt" id="fCancel">Hủy</button></div>
+</dialog>
+<div id="toasts"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+const fmt=t=>{const d=new Date(t);return isNaN(d)?'—':d.toLocaleString('vi-VN')};
+const statusOf=l=>l>=85?'Đầy':l>=60?'Sắp đầy':'Bình thường';
+const hex={red:'#d6372c',amber:'#d99a00',green:'#2c9a5a',grey:'#8a9893'};
+const on=b=>b.online!==false;
+const stt=b=>!on(b)?'off':b.fill_level>=85?'full':b.fill_level>=60?'near':'ok';
+const SL={off:'Mất kết nối',full:'Đầy',near:'Sắp đầy',ok:'Bình thường'},SC={off:'grey',full:'red',near:'amber',ok:'green'};
+const lvColor=s=>s>=75?'red':s>=50?'amber':'green';
+const batt=b=>b.battery_level==null?'<small>Nguồn trực tiếp</small>':`<small class="${b.battery_level<20?'low':''}">${b.battery_level<20?'Pin yếu ':'Pin '}${Math.round(b.battery_level)}%</small>`;
+const gm=b=>`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`;
+
+let bins=[],raw=[],ov={},prevS={},markers={},history=[],demo=false,demoTimer=null,simMode=false,fitted=false,first=true,ana=null,origin=null,originMk=null,chart=null,heat=null,heatOn=false,ctx=null;
+let admin=false,token=null,filter='all',search='',reports=[],repPos=null,repMk=null,facs=[],facOn=true,editFac=null,simSig='';
+let local=false,localAuto=false,LS=null,everOnline=false;
+try{token=sessionStorage.getItem('stb_token')}catch(e){}
+const q=()=>simMode?'?sim=1':'';
+
+const map=L.map('map').setView([16.0544,108.2022],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const routeMarks=L.layerGroup().addTo(map),reportLayer=L.layerGroup().addTo(map),facLayer=L.layerGroup().addTo(map);
+const routing=L.Routing.control({waypoints:[],router:L.Routing.osrmv1({serviceUrl:'https://router.project-osrm.org/route/v1',language:'vi'}),
+  show:false,addWaypoints:false,routeWhileDragging:false,fitSelectedRoutes:true,createMarker:()=>null,
+  lineOptions:{styles:[{color:'#0b6e5f',weight:6,opacity:.85}]}}).addTo(map);
+
+function beep(){if(!$('snd').checked)return;try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(a.currentTime+.4)}catch(e){}}
+function toast(msg,info){const t=document.createElement('div');t.className='toast'+(info?' info':'');t.textContent=msg;$('toasts').append(t);setTimeout(()=>t.remove(),6000)}
+
+// ================= Demo cục bộ: giả lập server ngay trong trình duyệt =================
+const FAC_SEED=[
+{id:'fac_khanh_son',name:'Khu liên hợp xử lý chất thải rắn Khánh Sơn',type:'Khu xử lý / Bãi rác',address:'Phường Hòa Khánh, TP. Đà Nẵng',lat:16.04149,lng:108.14244,approx:false,note:''},
+{id:'fac_le_thanh_nghi',name:'Trạm trung chuyển rác thải Lê Thanh Nghị',type:'Trạm trung chuyển',address:'370 Lê Thanh Nghị, phường Hòa Cường Nam, TP. Đà Nẵng',lat:16.0335,lng:108.2135,approx:true,note:'Tọa độ ước lượng khu vực đường Lê Thanh Nghị. Quản trị viên hãy bấm bản đồ để ghim lại chính xác.'},
+{id:'fac_son_tra',name:'Trạm trung chuyển rác khu vực Sơn Trà',type:'Trạm trung chuyển',address:'Phường Sơn Trà, TP. Đà Nẵng',lat:16.0835,lng:108.2290,approx:true,note:'Tọa độ ước lượng khu vực Nại Hiên Đông. Hãy ghim lại chính xác trên bản đồ.'},
+{id:'fac_cam_le',name:'Trạm trung chuyển rác khu vực Cẩm Lệ',type:'Trạm trung chuyển',address:'Phường Hòa Xuân, TP. Đà Nẵng',lat:15.9900,lng:108.2230,approx:true,note:'Tọa độ ước lượng phường Hòa Xuân. Hãy ghim lại chính xác trên bản đồ.'}];
+const LOCAL_BINS=[
+{bin_id:'bin_hx01',name:'Thùng rác Hòa Xuân',lat:15.9895,lng:108.2225,fill_level:25,battery_level:78},
+{bin_id:'bin_hc01',name:'Thùng rác Bạch Đằng (Hải Châu)',lat:16.0715,lng:108.2240,fill_level:88},
+{bin_id:'bin_hc02',name:'Thùng rác Cầu Rồng',lat:16.0613,lng:108.2278,fill_level:62,battery_level:64},
+{bin_id:'bin_hc03',name:'Thùng rác Nguyễn Văn Linh',lat:16.0590,lng:108.2110,fill_level:45},
+{bin_id:'bin_st01',name:'Thùng rác Võ Nguyên Giáp (Sơn Trà)',lat:16.0600,lng:108.2480,fill_level:72,battery_level:15},
+{bin_id:'bin_st02',name:'Thùng rác Nại Hiên Đông',lat:16.0850,lng:108.2310,fill_level:30,battery_level:50,offline:true}];
+function loadLocal(){try{LS=JSON.parse(localStorage.getItem('stb_local'))}catch(e){LS=null}
+  if(!LS||!LS.bins)LS={bins:LOCAL_BINS.map(b=>({...b})),facs:FAC_SEED.map(f=>({...f})),reports:[],collected:{}}}
+function saveLocal(){try{localStorage.setItem('stb_local',JSON.stringify(LS))}catch(e){}}
+const lres=(code,data)=>({ok:code>=200&&code<300,status:code,json:async()=>data});
+function recoText(name,score,fpd,wait){const st=`điểm ${score}/100, đầy ~${fpd.toFixed(1)} lần/ngày, để đầy TB ${wait.toFixed(1)} giờ`;
+  return score>=75?`${name}: quá tải (${st}). Đề xuất đặt thêm 2 thùng rác gần vị trí này và tăng tần suất thu gom.`:score>=50?`${name}: tải cao (${st}). Đề xuất đặt thêm 1 thùng rác hoặc tăng tần suất thu gom.`:wait>=4?`${name}: thùng bị để đầy lâu (TB ${wait.toFixed(1)} giờ). Nên rút ngắn thời gian thu gom.`:null}
+function localAnalysis(){ // số liệu MINH HỌA để xem giao diện (server thật mới tính từ lịch sử)
+  const h=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7);
+  const rows=LS.bins.map(b=>{const k=h(b.bin_id),rate=+(1+(k%9)*1.1+b.fill_level/40).toFixed(2),fpd=+(0.3+(k%7)*0.25+b.fill_level/150).toFixed(2),wait=+(1+(k%6)+b.fill_level/50).toFixed(1);
+    const score=Math.round(Math.min(100,40*Math.min(fpd/2,1)+35*Math.min(rate/10,1)+25*Math.min(wait/6,1)));
+    return {bin_id:b.bin_id,name:b.name,lat:b.lat,lng:b.lng,fill:b.fill_level,score,level:score>=75?'Quá tải':score>=50?'Cao':'Ổn định',fullPerDay:fpd,rate,avgWait:wait,
+      etaHours:b.fill_level<85?+((85-b.fill_level)/rate).toFixed(2):null,accumulated:+(fpd*7*0.9).toFixed(2),collections:(LS.collected||{})[b.bin_id]||0,reco:recoText(b.name,score,fpd,wait)}}).sort((x,y)=>y.score-x.score);
+  return {bins:rows,recommendations:rows.filter(x=>x.reco).map(x=>x.reco)}}
+const cleanF=o=>{const lat=+o.lat,lng=+o.lng;if(!o.name||!isFinite(lat)||!isFinite(lng))return null;return{name:String(o.name).slice(0,120),type:o.type||'Trạm trung chuyển',address:String(o.address||'').slice(0,200),lat,lng,approx:o.approx===true,note:String(o.note||'').slice(0,200)}};
+async function localApi(url,opt={}){
+  const P=url.split('?')[0],M=(opt.method||'GET').toUpperCase(),b=opt.body?JSON.parse(opt.body):{};let m;
+  if(P==='/api/bins')return lres(200,LS.bins.map(x=>({...x,online:!x.offline,last_seen:x.offline?Date.now()-10*6e4:Date.now(),status:x.offline?'Mất kết nối':statusOf(x.fill_level),updated_at:new Date().toISOString()})));
+  if(P==='/api/facilities'&&M==='GET')return lres(200,LS.facs);
+  if(P==='/api/login')return b.password==='123456'?lres(200,{token:'local'}):lres(401,{error:'Sai mật khẩu (Demo cục bộ dùng 123456)'});
+  if(P==='/api/report'&&M==='POST'){
+    if(!['Thùng hỏng','Rác tràn bên ngoài','Mùi hôi'].includes(b.type)||!isFinite(+b.lat)||!isFinite(+b.lng))return lres(400,{error:'Báo cáo không hợp lệ'});
+    LS.reports.unshift({id:'r'+Date.now().toString(36),t:Date.now(),type:b.type,note:String(b.note||'').slice(0,200),lat:+b.lat,lng:+b.lng,resolved:false});saveLocal();return lres(200,{ok:true})}
+  if(token!=='local')return lres(401,{error:'Cần đăng nhập quản trị'});
+  if(P==='/api/reports')return lres(200,LS.reports);
+  if(P==='/api/analysis')return lres(200,localAnalysis());
+  if(P==='/api/sim7d')return lres(200,{ok:true});
+  if(m=P.match(/^\/api\/report\/([\w-]+)\/resolve$/)){const r=LS.reports.find(x=>x.id===m[1]);if(r){r.resolved=true;saveLocal()}return lres(200,{ok:true})}
+  if(m=P.match(/^\/api\/bin\/([\w-]+)\/collected$/)){const x=LS.bins.find(y=>y.bin_id===m[1]);if(!x)return lres(404,{error:'Không thấy thùng'});
+    x.fill_level=0;LS.collected=LS.collected||{};LS.collected[x.bin_id]=(LS.collected[x.bin_id]||0)+1;saveLocal();return lres(200,{ok:true})}
+  if(P==='/api/facilities'&&M==='POST'){const f=cleanF(b);if(!f)return lres(400,{error:'Thông tin cơ sở không hợp lệ'});f.id='fac_'+Date.now().toString(36);LS.facs.push(f);saveLocal();return lres(200,f)}
+  if(m=P.match(/^\/api\/facilities\/([\w-]+)(\/delete)?$/)){const i=LS.facs.findIndex(x=>x.id===m[1]);if(i<0)return lres(404,{error:'Không thấy cơ sở'});
+    if(m[2])LS.facs.splice(i,1);else{const f=cleanF({...LS.facs[i],...b});if(!f)return lres(400,{error:'Thông tin cơ sở không hợp lệ'});f.id=LS.facs[i].id;LS.facs[i]=f}
+    saveLocal();return lres(200,{ok:true})}
+  return lres(404,{error:'Not found'})}
+const call=(url,opt)=>local?localApi(url,opt):fetch(url,opt);
+function setLocal(v,auto){
+  if(local===v&&localAuto===!!(v&&auto))return;
+  local=v;localAuto=!!(v&&auto);if(v)loadLocal();
+  $('localBtn').classList.toggle('on',v);$('localBtn').textContent=v?'Thoát Demo cục bộ':'Demo cục bộ';
+  if(admin)logout();
+  simMode=false;$('simBtn').classList.remove('on');$('simBtn').textContent='Giả lập dữ liệu 7 ngày';
+  prevS={};first=true;fitted=false;ov={};loadFacs();
+  if(v)toast(auto?'Chưa kết nối được server.js → tự bật Demo cục bộ (mật khẩu quản trị: 123456).':'Đã bật Demo cục bộ (mật khẩu quản trị: 123456).',1)}
+$('localBtn').onclick=()=>{setLocal(!local);poll()};
+
+// ================= API & phân quyền =================
+async function api(url,opt={}){
+  opt.headers=Object.assign({'Content-Type':'application/json'},opt.headers||{});
+  if(token)opt.headers['x-admin-token']=token;
+  const r=await call(url,opt);
+  if(r.status===401&&token){logout();toast('Phiên quản trị đã hết hạn, hãy đăng nhập lại.',1)}
+  return r}
+function setAdmin(v){
+  admin=v;document.body.classList.toggle('admin',v);$('modeA').classList.toggle('cur',v);$('modeC').classList.toggle('cur',!v);renderFac();
+  if(v){loadReports();return}
+  tab('d');clearRoute();heatOn=false;$('heatBtn').classList.remove('on');refreshHeat();reportLayer.clearLayers();
+  if(demo)setDemo(false);
+  if(simMode){simMode=false;$('simBtn').classList.remove('on');$('simBtn').textContent='Giả lập dữ liệu 7 ngày'}
+  prevS={};first=true;fitted=false;poll()}
+function logout(){token=null;try{sessionStorage.removeItem('stb_token')}catch(e){}setAdmin(false)}
+$('modeC').onclick=()=>{if(admin)logout()};
+$('modeA').onclick=()=>{if(!admin){$('pw').value='';$('loginErr').textContent='';$('loginDlg').showModal();$('pw').focus()}};
+$('loginCancel').onclick=()=>$('loginDlg').close();
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginGo').click()});
+$('loginGo').onclick=async()=>{
+  try{const r=await call('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+    const d=await r.json();
+    if(!r.ok)return $('loginErr').textContent=d.error||'Đăng nhập thất bại';
+    token=d.token;try{sessionStorage.setItem('stb_token',token)}catch(e){}
+    $('loginDlg').close();setAdmin(true);first=true;toast('Đã vào chế độ quản trị / thu gom.',1)}
+  catch(e){$('loginErr').textContent='Không kết nối được server (hãy bật Demo cục bộ)'}};
+
+// ================= Cập nhật dữ liệu & cảnh báo =================
+function note(b,txt,sound){history.unshift({t:new Date().toISOString(),n:b.name,e:txt});history=history.slice(0,30);
+  if(admin){toast('“'+b.name+'”: '+txt);if(sound)beep()}}
+function update(data){
+  raw=data;bins=data.map(b=>ov[b.bin_id]!=null?Object.assign({},b,{fill_level:ov[b.bin_id]}):b);
+  bins.forEach(b=>{
+    const p=prevS[b.bin_id]||{},s=stt(b),f=s==='full',o=s==='off',lw=b.battery_level!=null&&b.battery_level<20;
+    if(!first){
+      if(f&&!p.f)note(b,'Đầy ('+Math.round(b.fill_level)+'%)',true);
+      if(o&&!p.o)note(b,'Mất kết nối',false);
+      if(lw&&!p.l)note(b,'Pin yếu ('+Math.round(b.battery_level)+'%)',false)}
+    prevS[b.bin_id]={f,o,l:lw}});
+  first=false;render()}
+const visible=()=>bins.filter(b=>(filter==='all'||stt(b)===filter)&&(!search||norm(b.name+' '+b.bin_id).includes(search)));
+
+function render(){
+  const c={off:0,full:0,near:0,ok:0};bins.forEach(b=>c[stt(b)]++);
+  $('sAll').textContent=bins.length;$('sFull').textContent=c.full;$('sNear').textContent=c.near;$('sOk').textContent=c.ok;$('sOff').textContent=c.off;
+  const fl=bins.filter(b=>stt(b)==='full'),bn=$('banner');
+  if(fl.length){bn.style.display='block';bn.textContent='Cần thu gom ngay: '+fl.map(b=>b.name).join(', ')}else bn.style.display='none';
+  const sig=bins.map(b=>b.bin_id).join();
+  if(sig!==simSig){simSig=sig;const cur=$('simBin').value;$('simBin').innerHTML=bins.map(b=>`<option value="${esc(b.bin_id)}">${esc(b.name)}</option>`).join('');if(cur)$('simBin').value=cur}
+
+  const vis=visible();
+  $('list').innerHTML=vis.length?vis.map(b=>{const s=stt(b),cl=SC[s],l=Math.round(b.fill_level);
+    return `<div class="bin"><div class="row"><strong>${esc(b.name)}</strong><span class="tag ${cl}">${SL[s]}</span></div>
+    <div class="bar" role="progressbar" aria-valuenow="${l}" aria-valuemin="0" aria-valuemax="100"><i class="${cl}" style="width:${l}%"></i></div>
+    <div class="row"><small>${esc(b.bin_id)} · ${s==='off'?'lần cuối '+fmt(b.last_seen||b.updated_at):'cập nhật '+fmt(b.updated_at)}</small><b>${l}%${s==='off'?' (lần cuối)':''}</b></div>
+    <div class="row">${batt(b)}</div>
+    <div class="acts"><button data-route="${esc(b.bin_id)}">Chỉ đường</button><a class="mini alt" target="_blank" rel="noopener" href="${gm(b)}">Mở Google Maps</a><button class="adm" data-col="${esc(b.bin_id)}">Đã thu gom xong</button></div></div>`}).join(''):'<div class="empty">Không có thùng rác phù hợp.</div>';
+
+  const ids=new Set(vis.map(b=>b.bin_id));
+  Object.keys(markers).forEach(id=>{if(!ids.has(id)){map.removeLayer(markers[id]);delete markers[id]}});
+  vis.forEach(b=>{
+    if(!isFinite(b.lat)||!isFinite(b.lng))return;
+    const s=stt(b),icon=L.divIcon({className:'',html:`<div class="pin" style="background:${hex[SC[s]]}"></div>`,iconSize:[22,22],iconAnchor:[11,11]});
+    const pop=`<b>${esc(b.name)}</b><br>Trạng thái: ${SL[s]}<br>Mức đầy: ${Math.round(b.fill_level)}%${s==='off'?' (lần cuối)':''}<br>${batt(b)}<br>Cập nhật: ${fmt(b.last_seen||b.updated_at)}<br><button class="mini" data-route="${esc(b.bin_id)}">Chỉ đường</button><a class="mini alt" target="_blank" rel="noopener" href="${gm(b)}">Mở Google Maps</a>`;
+    if(markers[b.bin_id])markers[b.bin_id].setIcon(icon).setPopupContent(pop);
+    else markers[b.bin_id]=L.marker([b.lat,b.lng],{icon}).bindPopup(pop).addTo(map)});
+  if(!fitted&&bins.length){map.fitBounds(bins.filter(b=>isFinite(b.lat)).map(b=>[b.lat,b.lng]).concat(facs.map(f=>[f.lat,f.lng])),{padding:[40,40],maxZoom:16});fitted=true}
+  $('hist').innerHTML=history.length?history.map(h=>`<tr><td>${fmt(h.t)}</td><td>${esc(h.n)}</td><td>${esc(h.e)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Chưa có cảnh báo.</td></tr>';
+  refreshHeat()}
+$('search').addEventListener('input',e=>{search=norm(e.target.value.trim());render()});
+
+// ================= Cơ sở thu gom / xử lý rác =================
+const isKxl=f=>f.type.startsWith('Khu');
+function facPop(f){return `<b>${esc(f.name)}</b><br><small>${esc(f.type)}</small><br>${esc(f.address||'')}${f.approx?'<br><small class="low">Toạ độ ước lượng — quản trị viên cần ghim lại</small>':''}${f.note?'<br><small>'+esc(f.note)+'</small>':''}<br><button class="mini" data-froute="${esc(f.id)}">Chỉ đường</button><a class="mini alt" target="_blank" rel="noopener" href="${gm(f)}">Mở Google Maps</a><button class="mini adm" data-fedit="${esc(f.id)}">Sửa</button>`}
+function renderFac(){
+  facLayer.clearLayers();if(!facOn)return;
+  facs.forEach(f=>{
+    const icon=L.divIcon({className:'',html:`<div class="fac${isKxl(f)?' kxl':''}"><span>${isKxl(f)?'X':'T'}</span></div>`,iconSize:[28,28],iconAnchor:[14,14]});
+    const m=L.marker([f.lat,f.lng],{icon,draggable:admin,zIndexOffset:500}).bindPopup(facPop(f)).bindTooltip(f.name).addTo(facLayer);
+    m.on('dragend',async e=>{const ll=e.target.getLatLng();if(await saveFac(Object.assign({},f,{lat:ll.lat,lng:ll.lng,approx:false})))toast('Đã cập nhật toạ độ cơ sở.',1)})})}
+function renderFacTab(){
+  $('facBody').innerHTML=facs.length?facs.map(f=>`<tr><td><b>${esc(f.name)}</b>${f.note?'<br><small>'+esc(f.note)+'</small>':''}</td><td>${esc(f.type)}</td><td>${esc(f.address||'')}</td><td>${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}${f.approx?'<br><small class="low">ước lượng</small>':''}</td><td><button data-fedit="${esc(f.id)}">Sửa</button> <button class="alt" data-fdel="${esc(f.id)}">Xóa</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Chưa có cơ sở nào.</td></tr>'}
+function fillSelects(){
+  const s=$('startSel'),e=$('endSel'),sv=s.value,ev=e.value,fo=facs.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+  s.innerHTML='<option value="me">Vị trí của tôi / điểm đã chọn</option>'+fo;
+  e.innerHTML='<option value="auto">Tự động: cơ sở gần nhất</option>'+fo+'<option value="none">Không kết thúc tại cơ sở</option>';
+  if([...s.options].some(o=>o.value===sv))s.value=sv;if([...e.options].some(o=>o.value===ev))e.value=ev}
+async function loadFacs(){
+  try{const r=await call('/api/facilities');if(!r.ok)return;const d=await r.json();if(!Array.isArray(d))return;facs=d;renderFac();renderFacTab();fillSelects()}catch(e){}}
+async function saveFac(f){
+  const r=await api(f.id?'/api/facilities/'+encodeURIComponent(f.id):'/api/facilities',{method:'POST',body:JSON.stringify(f)});
+  if(!r.ok){const d=await r.json().catch(()=>({}));toast(d.error||'Không lưu được cơ sở.');await loadFacs();return false}
+  await loadFacs();return true}
+function openFac(f){editFac=f||null;$('facTitle').textContent=f?'Sửa cơ sở':'Thêm cơ sở';
+  $('fName').value=f?f.name:'';$('fType').value=f?f.type:'Trạm trung chuyển';$('fAddr').value=f?f.address||'':'';
+  $('fLat').value=f?f.lat:'';$('fLng').value=f?f.lng:'';$('fNote').value=f?f.note||'':'';$('facDlg').showModal()}
+$('facAdd').onclick=()=>openFac(null);$('fCancel').onclick=()=>$('facDlg').close();
+$('fPin').onclick=()=>{$('facDlg').close();tab('d');toast('Chạm vào bản đồ để ghim toạ độ cơ sở.',1);
+  map.once('click',e=>{$('fLat').value=e.latlng.lat.toFixed(6);$('fLng').value=e.latlng.lng.toFixed(6);$('facDlg').showModal()})};
+$('fSave').onclick=async()=>{
+  const lat=parseFloat($('fLat').value),lng=parseFloat($('fLng').value),name=$('fName').value.trim();
+  if(!name||!isFinite(lat)||!isFinite(lng))return toast('Cần nhập tên và toạ độ hợp lệ.');
+  const same=editFac&&editFac.lat===lat&&editFac.lng===lng;
+  const f={name,type:$('fType').value,address:$('fAddr').value.trim(),lat,lng,note:$('fNote').value.trim(),approx:same?editFac.approx:false};
+  if(editFac)f.id=editFac.id;
+  if(await saveFac(f)){$('facDlg').close();toast('Đã lưu cơ sở.',1)}};
+$('facBtn').onclick=()=>{facOn=!facOn;$('facBtn').classList.toggle('on',facOn);renderFac()};
+
+// ================= Chỉ đường & lộ trình =================
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);return 2*R*Math.asin(Math.sqrt(Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2))};
+function setOrigin(ll){origin=ll;if(originMk)originMk.setLatLng(ll);else{
+  originMk=L.marker(ll,{draggable:true,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="pin" style="background:#1f5fd6"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).bindTooltip('Vị trí của tôi / điểm xuất phát').addTo(map);
+  originMk.on('dragend',e=>{const p=e.target.getLatLng();origin=[p.lat,p.lng];toast('Đã đổi vị trí xuất phát.',1)})}}
+function clearOrigin(){origin=null;if(originMk){map.removeLayer(originMk);originMk=null}}
+function pickOnMap(res){toast('Chạm vào bản đồ để chọn vị trí.',1);map.once('click',e=>{setOrigin([e.latlng.lat,e.latlng.lng]);if(res)res(origin)})}
+function needOrigin(){return new Promise(res=>{
+  if(origin)return res(origin);
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{setOrigin([p.coords.latitude,p.coords.longitude]);res(origin)},()=>{toast('Không lấy được vị trí GPS của bạn.');pickOnMap(res)},{timeout:6000});
+  else pickOnMap(res)})}
+function clearRoute(){routing.setWaypoints([]);routeMarks.clearLayers();$('routeInfo').style.display='none';ctx=null}
+function gUrl(o,pts){const f=p=>p[0]+','+p[1],d=pts[pts.length-1];return `https://www.google.com/maps/dir/?api=1&origin=${f(o)}&destination=${f(d)}`+(pts.length>1?'&waypoints='+pts.slice(0,-1).map(f).join('|'):'')}
+function showInfo(html){const e=$('routeInfo');e.innerHTML=html;e.style.display='block'}
+routing.on('routesfound',e=>{const s=e.routes[0].summary;if(!ctx)return;
+  showInfo(`<b>${esc(ctx.title)}</b><br>Tổng: ${(s.totalDistance/1000).toFixed(1)} km · khoảng ${Math.max(1,Math.round(s.totalTime/60))} phút${ctx.list?'<br>'+ctx.list:''}<br><a class="mini alt" target="_blank" rel="noopener" href="${ctx.g}">Mở Google Maps</a>`)});
+routing.on('routingerror',()=>{if(ctx)showInfo(`Không vẽ được đường (OSRM không phản hồi). <a class="mini alt" target="_blank" rel="noopener" href="${ctx.g}">Mở Google Maps</a>`)});
+async function routeToPt(lat,lng,title){
+  const o=await needOrigin();clearRoute();
+  ctx={title,list:'',g:gUrl(o,[[lat,lng]])};routing.setWaypoints([L.latLng(o),L.latLng(lat,lng)])}
+function routeTo(id,title){const b=bins.find(x=>x.bin_id===id);if(b)routeToPt(b.lat,b.lng,title||'Tới '+b.name)}
+async function nearest(){
+  const c=bins.filter(b=>on(b)&&b.fill_level<60&&isFinite(b.lat));
+  if(!c.length)return toast('Hiện chưa có thùng rác còn trống.',1);
+  const o=await needOrigin();c.sort((a,b)=>hav(o,[a.lat,a.lng])-hav(o,[b.lat,b.lng]));
+  routeTo(c[0].bin_id,'Thùng rác còn trống gần nhất: '+c[0].name)}
+async function collect(){
+  const c=bins.filter(b=>b.fill_level>=60&&isFinite(b.lat));
+  if(!c.length)return toast('Chưa có thùng nào đạt từ 60% trở lên.',1);
+  const sf=facs.find(f=>f.id===$('startSel').value),o=sf?[sf.lat,sf.lng]:await needOrigin();
+  clearRoute();let order;
+  if($('mode').value==='full')order=[...c].sort((a,b)=>b.fill_level-a.fill_level);
+  else{order=[];let cur=o,rest=[...c];while(rest.length){rest.sort((a,b)=>hav(cur,[a.lat,a.lng])-hav(cur,[b.lat,b.lng]));const n=rest.shift();order.push(n);cur=[n.lat,n.lng]}}
+  const lastB=order[order.length-1],last=[lastB.lat,lastB.lng],ev=$('endSel').value;let end=null;
+  if(ev==='auto'&&facs.length)end=facs.reduce((a,f)=>hav(last,[f.lat,f.lng])<hav(last,[a.lat,a.lng])?f:a);
+  else if(ev!=='auto'&&ev!=='none')end=facs.find(f=>f.id===ev)||null;
+  order.forEach((b,i)=>routeMarks.addLayer(L.marker([b.lat,b.lng],{zIndexOffset:800,icon:L.divIcon({className:'',html:`<div class="num">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})));
+  const pts=order.map(b=>[b.lat,b.lng]);
+  if(end){pts.push([end.lat,end.lng]);routeMarks.addLayer(L.marker([end.lat,end.lng],{zIndexOffset:850,icon:L.divIcon({className:'',html:'<div class="num end">KT</div>',iconSize:[26,26],iconAnchor:[13,13]})}))}
+  ctx={title:`Lộ trình thu gom ${order.length} thùng (${$('mode').value==='full'?'đầy nhất trước':'gần nhất trước'})${sf?' · xuất phát: '+sf.name:''}`,
+    list:order.map((b,i)=>`${i+1}. ${esc(b.name)} (${Math.round(b.fill_level)}%${on(b)?'':', mất kết nối'})`).join('<br>')+(end?`<br><b>Kết thúc:</b> ${esc(end.name)}`:''),g:gUrl(o,pts)};
+  routing.setWaypoints([L.latLng(o),...pts.map(p=>L.latLng(p))])}
+$('collectBtn').onclick=collect;$('nearBtn').onclick=nearest;$('clearBtn').onclick=clearRoute;$('pickBtn').onclick=()=>pickOnMap();
+
+// ================= Thu gom xong =================
+async function collected(id){
+  if(demo){const s=demoBins.find(x=>x.bin_id===id);if(s){s.fill_level=3;tick()}return}
+  const r=await api('/api/bin/'+encodeURIComponent(id)+'/collected'+q(),{method:'POST'});
+  if(r.ok){delete ov[id];toast('Đã ghi nhận thu gom xong.',1);poll()}else toast('Không ghi nhận được thu gom.')}
+
+// ================= Báo cáo sự cố =================
+function posText(){$('repPos').textContent=repPos?`Đã chọn vị trí: ${repPos[0].toFixed(5)}, ${repPos[1].toFixed(5)}`:'Chưa chọn vị trí.'}
+function setRepPos(ll){repPos=ll;if(repMk)repMk.setLatLng(ll);else repMk=L.marker(ll).bindTooltip('Vị trí sự cố').addTo(map);posText()}
+$('repBtn').onclick=()=>{posText();$('repDlg').showModal()};
+$('repCancel').onclick=()=>$('repDlg').close();
+$('repGps').onclick=()=>{navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setRepPos([p.coords.latitude,p.coords.longitude]),()=>toast('Không lấy được GPS, hãy ghim trên bản đồ.'),{timeout:6000}):toast('Thiết bị không hỗ trợ GPS.')};
+$('repPin').onclick=()=>{$('repDlg').close();toast('Chạm vào bản đồ để ghim vị trí sự cố.',1);map.once('click',e=>{setRepPos([e.latlng.lat,e.latlng.lng]);$('repDlg').showModal()})};
+$('repSend').onclick=async()=>{
+  if(!repPos)return toast('Hãy chọn vị trí sự cố trước.');
+  try{const r=await api('/api/report',{method:'POST',body:JSON.stringify({type:$('repType').value,note:$('repNote').value,lat:repPos[0],lng:repPos[1]})});
+    const d=await r.json();
+    if(!r.ok)return toast(d.error||'Gửi báo cáo thất bại');
+    $('repDlg').close();$('repNote').value='';if(repMk){map.removeLayer(repMk);repMk=null}repPos=null;toast('Đã gửi báo cáo. Cảm ơn bạn!',1)}
+  catch(e){toast('Không kết nối được server.')}};
+async function loadReports(){
+  if(!token)return;
+  try{const r=await api('/api/reports');if(!r.ok)return;reports=await r.json();renderReports()}catch(e){}}
+function renderReports(){
+  const open=reports.filter(r=>!r.resolved);$('tRep').textContent='Báo cáo sự cố'+(open.length?` (${open.length})`:'');
+  $('repBody').innerHTML=reports.length?reports.map(r=>`<tr><td>${fmt(r.t)}</td><td>${esc(r.type)}</td><td>${esc(r.note||'—')}</td><td><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${r.lat},${r.lng}">Xem bản đồ</a></td><td>${r.resolved?'<small>Đã xử lý</small>':`<button data-rsv="${esc(r.id)}">Đã xử lý</button>`}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Chưa có báo cáo nào.</td></tr>';
+  reportLayer.clearLayers();
+  if(admin)open.forEach(r=>L.circleMarker([r.lat,r.lng],{radius:8,color:'#b35c00',fillColor:'#ff9d2e',fillOpacity:.9}).bindPopup(`<b>${esc(r.type)}</b><br>${esc(r.note||'')}<br><small>${fmt(r.t)}</small>`).addTo(reportLayer))}
+setInterval(()=>{if(admin)loadReports()},10000);
+
+// ================= Giả lập test Người dân =================
+const simLoc=[['Hòa Xuân',15.9895,108.2225],['Hải Châu',16.0710,108.2200],['Sơn Trà',16.0750,108.2450],['Hòa Khánh',16.0715,108.1500],['Ngũ Hành Sơn',16.0030,108.2630]];
+$('locChips').innerHTML=simLoc.map((l,i)=>`<button class="chip" data-loc="${i}">${l[0]}</button>`).join('');
+$('simClick').onclick=()=>pickOnMap(()=>nearest());
+$('simGps').onclick=()=>{clearOrigin();clearRoute();toast('Đã chuyển sang GPS thật của thiết bị.',1)};
+const selBin=()=>bins.find(b=>b.bin_id===$('simBin').value);
+function throwTrash(d){
+  const b=selBin();if(!b)return toast('Chưa có thùng rác nào.',1);
+  ov[b.bin_id]=d==='full'?90:Math.min(100,(ov[b.bin_id]??b.fill_level)+d);update(raw);
+  const n=bins.find(x=>x.bin_id===b.bin_id),l=Math.round(n.fill_level);
+  l>=85?toast(`Cảnh báo: “${b.name}” đã đầy (${l}%). Quản trị viên sẽ nhận cảnh báo ngay.`):toast(`“${b.name}” tăng lên ${l}%`,1)}
+$('simPlus').onclick=()=>throwTrash(15);$('simFull').onclick=()=>throwTrash('full');
+$('simReset').onclick=()=>{ov={};update(raw);toast('Đã xóa giả lập vứt rác.',1)};
+$('simRep').onclick=async()=>{
+  const b=selBin();if(!b)return toast('Chưa có thùng rác nào.',1);
+  try{const r=await api('/api/report',{method:'POST',body:JSON.stringify({type:$('simRepType').value,note:'[Giả lập] báo cáo thử gần '+b.name,lat:b.lat+(Math.random()-.5)*.0006,lng:b.lng+(Math.random()-.5)*.0006})});
+    const d=await r.json();toast(r.ok?'Đã gửi báo cáo mẫu. Vào Quản trị / Thu gom → tab “Báo cáo sự cố” để xem.':(d.error||'Gửi thất bại'),r.ok)}
+  catch(e){toast('Không kết nối được server (hãy bật Demo cục bộ).')}};
+
+// ================= Sự kiện chung =================
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-route],[data-col],[data-rsv],[data-f],[data-froute],[data-fedit],[data-fdel],[data-loc]');if(!t)return;
+  const d=t.dataset;
+  if(d.route){map.closePopup();routeTo(d.route)}
+  else if(d.col)collected(d.col);
+  else if(d.rsv)api('/api/report/'+encodeURIComponent(d.rsv)+'/resolve',{method:'POST'}).then(loadReports);
+  else if(d.froute){const f=facs.find(x=>x.id===d.froute);if(f){map.closePopup();routeToPt(f.lat,f.lng,'Tới '+f.name)}}
+  else if(d.fedit){const f=facs.find(x=>x.id===d.fedit);if(f){map.closePopup();openFac(f)}}
+  else if(d.fdel){const f=facs.find(x=>x.id===d.fdel);if(f&&confirm('Xóa cơ sở “'+f.name+'”?'))api('/api/facilities/'+encodeURIComponent(f.id)+'/delete',{method:'POST'}).then(loadFacs)}
+  else if(d.loc!==undefined){const l=simLoc[+d.loc];setOrigin([l[1],l[2]]);map.setView([l[1],l[2]],14);nearest()}
+  else{filter=d.f;document.querySelectorAll('#chips .chip').forEach(c=>c.classList.toggle('cur',c===t));render()}});
+
+// ================= Bản đồ nhiệt =================
+function refreshHeat(){
+  if(heat){map.removeLayer(heat);heat=null}
+  if(!heatOn||!admin)return;
+  const pts=(ana&&ana.bins.length?ana.bins.map(b=>[b.lat,b.lng,Math.max(.15,b.score/100)]):bins.map(b=>[b.lat,b.lng,Math.max(.15,b.fill_level/100)])).filter(p=>isFinite(p[0]));
+  heat=L.heatLayer(pts,{radius:45,blur:30,max:1}).addTo(map)}
+$('heatBtn').onclick=()=>{heatOn=!heatOn;$('heatBtn').classList.toggle('on',heatOn);refreshHeat()};
+
+// ================= AI Phân tích =================
+const eta=b=>b.fill>=85?'Đã đầy':b.etaHours==null?'Chưa đủ dữ liệu':b.etaHours<1?`Dự kiến đầy trong ~${Math.round(b.etaHours*60)} phút nữa`:`Dự kiến đầy trong ~${b.etaHours.toFixed(1)} giờ nữa`;
+async function loadAna(){
+  ana=null;
+  if(!demo&&admin)try{const r=await api('/api/analysis'+q());if(r.ok)ana=await r.json()}catch(e){}
+  renderAna();refreshHeat()}
+function renderAna(){
+  const ok=ana&&ana.bins.length;
+  $('anaNote').textContent=local&&ok?'Demo cục bộ: số liệu phân tích mang tính minh họa. Kết nối server.js để tính từ lịch sử thật.':'';
+  $('reco').className=ok?'':'empty';
+  $('reco').innerHTML=!ok?(demo?'Giả lập trực tiếp không có lịch sử. Hãy dùng “Giả lập dữ liệu 7 ngày” hoặc dữ liệu thật từ ESP.':'Chưa có dữ liệu lịch sử. Để ESP chạy một thời gian hoặc bấm “Giả lập dữ liệu 7 ngày”.')
+    :ana.recommendations.length?'<ul class="reco">'+ana.recommendations.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>':'Chưa phát hiện khu vực quá tải.';
+  $('anaBody').innerHTML=ok?ana.bins.map(b=>`<tr><td>${esc(b.name)}</td><td><div class="sc"><b>${b.score}</b><div class="bar"><i class="${lvColor(b.score)}" style="width:${b.score}%"></i></div></div><small class="tag ${lvColor(b.score)}">${b.level}</small></td><td>${b.fullPerDay}</td><td>${b.rate} %/giờ</td><td>${b.avgWait} giờ</td><td>${b.collections} lần</td><td>${eta(b)}</td></tr>`).join(''):'';
+  if(!ok){if(chart){chart.destroy();chart=null}return}
+  const data={labels:ana.bins.map(b=>b.name),datasets:[{label:'Lượng rác tích lũy',data:ana.bins.map(b=>b.accumulated),backgroundColor:ana.bins.map(b=>hex[lvColor(b.score)])}]};
+  if(chart){chart.data=data;chart.update()}
+  else chart=new Chart($('chart'),{type:'bar',data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:'Số lần đầy thùng tương đương'}}}}})}
+
+// ================= Tab =================
+function tab(n){
+  [['d','pDash','tDash'],['a','pAI','tAI'],['r','pRep','tRep'],['f','pFac','tFac']].forEach(([k,p,b])=>{$(p).classList.toggle('hide',k!==n);$(b).classList.toggle('cur',k===n)});
+  if(n==='d')setTimeout(()=>map.invalidateSize(),50);else if(n==='a')loadAna();else if(n==='r')loadReports();else renderFacTab()}
+$('tDash').onclick=()=>tab('d');$('tAI').onclick=()=>tab('a');$('tRep').onclick=()=>tab('r');$('tFac').onclick=()=>tab('f');
+
+// ================= Dữ liệu: server / demo cục bộ / giả lập =================
+async function tryServer(){try{const r=await fetch('/api/bins'+q());if(!r.ok)return null;const d=await r.json();return Array.isArray(d)?d:null}catch(e){return null}}
+async function poll(){
+  if(demo)return;
+  if(!local||localAuto){
+    const d=await tryServer();
+    if(d){if(local)setLocal(false);everOnline=true;update(d);$('conn').textContent=simMode?'Dữ liệu giả lập 7 ngày':'Đã kết nối server';return}
+    if(!local){if(everOnline){$('conn').textContent='Mất kết nối server, đang thử lại…';return}setLocal(true,true)}}
+  update(await (await localApi('/api/bins')).json());$('conn').textContent=simMode?'Demo cục bộ · dữ liệu mẫu':'Demo cục bộ (không cần server)'}
+setInterval(poll,3000);setInterval(()=>{if(admin&&!$('pAI').classList.contains('hide'))loadAna()},15000);
+
+const demoBins=[['bin_01','Thùng rác cổng chính',16.0544,108.2022,82],['bin_02','Thùng rác bãi biển Mỹ Khê',16.0612,108.2475,35],
+['bin_03','Thùng rác Cầu Rồng',16.0613,108.2278,60],['bin_04','Thùng rác chợ Hàn',16.0679,108.2243,15],['bin_05','Thùng rác Bà Nà',16.0017,108.0046,70]]
+.map(([bin_id,name,lat,lng,fill_level])=>({bin_id,name,lat,lng,fill_level}));
+function tick(){demoBins.forEach(b=>{b.fill_level+=Math.random()*7;if(b.fill_level>100)b.fill_level=5;b.updated_at=new Date().toISOString()});update(JSON.parse(JSON.stringify(demoBins)))}
+function setDemo(v){
+  demo=v;$('demoBtn').classList.toggle('on',v);$('demoBtn').textContent=v?'Dừng giả lập':'Giả lập trực tiếp';clearInterval(demoTimer);
+  if(v){simMode=false;$('simBtn').classList.remove('on');$('simBtn').textContent='Giả lập dữ liệu 7 ngày';$('conn').textContent='Đang giả lập trực tiếp';first=false;tick();demoTimer=setInterval(tick,2000)}}
+$('demoBtn').onclick=()=>{if(demo){setDemo(false);prevS={};first=true;poll()}else setDemo(true)};
+$('simBtn').onclick=async()=>{
+  if(simMode){simMode=false;$('simBtn').classList.remove('on');$('simBtn').textContent='Giả lập dữ liệu 7 ngày';prevS={};first=true;fitted=false;poll();loadAna();return}
+  const r=await api('/api/sim7d',{method:'POST'}).catch(()=>null);
+  if(!r||!r.ok)return toast('Không tạo được dữ liệu giả lập (cần server và quyền quản trị).');
+  setDemo(false);simMode=true;prevS={};first=true;fitted=false;$('simBtn').classList.add('on');$('simBtn').textContent='Thoát giả lập 7 ngày';
+  await poll();await loadAna();toast(local?'Demo cục bộ: đã nạp số liệu phân tích minh họa.':'Đã tạo dữ liệu 7 ngày (có 1 thùng mất kết nối, 1 thùng pin yếu).',1)};
+
+// ================= Khởi động =================
+loadFacs();poll();
+if(token)api('/api/reports').then(async r=>{if(r.ok){reports=await r.json();setAdmin(true);renderReports()}else{token=null}}).catch(()=>{});
+</script></body></html>
